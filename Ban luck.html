@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ban Luck — Online</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: radial-gradient(ellipse at center, #1a5c2a 0%, #0d3318 100%);
+    color: #f0f0f0; min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; padding: 12px;
+  }
+  h1 { font-size: 1.45rem; color: #ffd700; text-shadow: 0 2px 6px rgba(0,0,0,0.6); letter-spacing: 1px; }
+  .subtitle { font-size: 0.78rem; color: #b8d4b8; margin-bottom: 10px; text-align: center; }
+
+  .lobby {
+    width: 100%; max-width: 920px; background: rgba(0,0,0,0.35);
+    border: 2px solid #c9a227; border-radius: 14px; padding: 14px; margin-bottom: 10px;
+  }
+  .lobby h2 { font-size: 0.95rem; color: #ffd700; margin-bottom: 8px; }
+  .lobby-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .lobby-row label { font-size: 0.8rem; }
+  input[type=text], input[type=number], select {
+    padding: 7px 9px; border-radius: 6px; border: 1px solid #c9a227;
+    background: #0d3318; color: #ffd700; font-weight: 700; font-size: 0.85rem;
+  }
+  input[type=number] { width: 78px; text-align: center; }
+  input[type=text] { width: 130px; }
+  .room-code {
+    font-size: 1.4rem; font-weight: 800; color: #ffd700; letter-spacing: 3px;
+    background: #0d3318; padding: 6px 14px; border-radius: 8px; border: 1px dashed #c9a227;
+  }
+  .net-status { font-size: 0.78rem; color: #b8d4b8; }
+  .net-status.ok { color: #81c784; }
+  .net-status.err { color: #e57373; }
+
+  .topbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .topbar label { font-size: 0.8rem; }
+
+  .table {
+    width: 100%; max-width: 920px; background: rgba(0,0,0,0.25);
+    border: 2px solid #c9a227; border-radius: 16px; padding: 14px; margin-bottom: 10px;
+  }
+  .section-title {
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1.5px;
+    color: #c9a227; margin-bottom: 6px;
+  }
+  .hand { display: flex; gap: 6px; flex-wrap: wrap; min-height: 80px; align-items: center; }
+
+  .card {
+    width: 52px; height: 76px; border-radius: 7px; background: #fff; color: #111;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 5px; font-weight: 700; box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+    animation: deal 0.2s ease-out;
+  }
+  @keyframes deal { from { transform: translateY(-16px) scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  .card.red { color: #d32f2f; }
+  .card .rank { font-size: 0.95rem; line-height: 1; }
+  .card .suit { font-size: 1.1rem; line-height: 1; align-self: flex-end; }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 5px, #2d4fa8 5px, #2d4fa8 10px);
+    color: transparent; border: 2px solid #fff;
+  }
+  .card.burnt { opacity: 0.85; border: 2px solid #ff8f00; }
+
+  .score-badge {
+    display: inline-block; background: #c9a227; color: #111; font-weight: 700;
+    font-size: 0.7rem; padding: 3px 8px; border-radius: 20px; margin-left: 6px;
+  }
+  .score-badge.special { background: #ff5722; color: #fff; }
+  .score-badge.hidden { background: #555; color: #ccc; }
+  .score-badge.bust { background: #c62828; color: #fff; }
+
+  .win-badge {
+    display: inline-block; font-weight: 700; font-size: 0.7rem;
+    padding: 3px 8px; border-radius: 20px; margin-left: 6px;
+  }
+  .win-badge.pos { background: #2e7d32; color: #fff; }
+  .win-badge.neg { background: #c62828; color: #fff; }
+  .win-badge.zero { background: #555; color: #ccc; }
+
+  .players-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 8px;
+  }
+  .player-box {
+    background: rgba(0,0,0,0.28); border: 1px solid rgba(201,162,39,0.35);
+    border-radius: 10px; padding: 8px; transition: box-shadow 0.2s, border-color 0.2s;
+  }
+  .player-box.active { border-color: #ffd700; box-shadow: 0 0 12px rgba(255,215,0,0.5); }
+  .player-box.opened { border-color: #81c784; }
+  .player-box.bust { border-color: #e57373; }
+  .player-box.done { opacity: 0.85; }
+  .player-box.me { border-width: 2px; border-color: #ffd700; }
+  .player-box.selectable {
+    cursor: pointer; border-color: #1565c0;
+    box-shadow: 0 0 10px rgba(21,101,192,0.45);
+  }
+  .player-box.selectable:hover { background: rgba(21,101,192,0.25); }
+  .player-box.banker-choice {
+    cursor: pointer; border-color: #ff9800;
+  }
+  .player-box.banker-choice:hover { background: rgba(255,152,0,0.2); }
+  .player-box.banker-chosen { border-color: #ff9800; box-shadow: 0 0 14px rgba(255,152,0,0.6); }
+  .player-name { font-size: 0.82rem; font-weight: 700; color: #ffd700; margin-bottom: 4px; }
+  .player-meta { font-size: 0.7rem; color: #b8d4b8; margin-top: 4px; }
+
+  .banker-box { border-bottom: 1px dashed rgba(255,255,255,0.15); padding-bottom: 10px; margin-bottom: 10px; }
+
+  .burnt-tray {
+    margin-top: 10px; padding: 8px 10px; background: rgba(255,143,0,0.08);
+    border: 1px dashed #ff8f00; border-radius: 10px;
+  }
+  .burnt-tray .section-title { color: #ffb74d; }
+  .burnt-groups { display: flex; flex-direction: column; gap: 6px; }
+  .burnt-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .burnt-label { font-size: 0.7rem; color: #ffb74d; font-weight: 700; min-width: 120px; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 10px 0; }
+  button {
+    padding: 9px 15px; border: none; border-radius: 8px; font-size: 0.84rem;
+    font-weight: 700; cursor: pointer; transition: transform 0.1s, opacity 0.2s;
+  }
+  button:active { transform: scale(0.96); }
+  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-hit { background: #2e7d32; color: #fff; }
+  .btn-stand { background: #c62828; color: #fff; }
+  .btn-burn { background: #ff8f00; color: #111; }
+  .btn-surrender { background: #6a1b9a; color: #fff; }
+  .btn-deal { background: #c9a227; color: #111; }
+  .btn-next { background: #2e7d32; color: #fff; }
+  .btn-bankerhit { background: #00897b; color: #fff; }
+  .btn-reset { background: #455a64; color: #fff; }
+  .btn-peek { background: #5c6bc0; color: #fff; }
+  .btn-create { background: #c9a227; color: #111; }
+  .btn-join { background: #1565c0; color: #fff; }
+  .btn-choose { background: #ff9800; color: #111; }
+
+  .status { font-size: 0.85rem; color: #e0e0e0; margin-top: 8px; min-height: 1.2em; }
+
+  .log {
+    width: 100%; max-width: 920px; background: rgba(0,0,0,0.35); border-radius: 10px;
+    padding: 8px 12px; font-size: 0.76rem; color: #b8d4b8; max-height: 120px;
+    overflow-y: auto; line-height: 1.45;
+  }
+  .log div { margin-bottom: 2px; }
+  .log .win { color: #81c784; } .log .lose { color: #e57373; }
+  .log .push { color: #fff176; } .log .burn { color: #ffb74d; }
+  .log .open { color: #64b5f6; }
+</style>
+</head>
+<body>
+
+<h1>🀄 Ban Luck — Online</h1>
+<div class="subtitle">Auto-reconnect + heartbeat · Ace = 1 or 10 for third card · Choose banker</div>
+
+<div class="lobby" id="lobby">
+  <h2>Multiplayer Lobby</h2>
+  <div class="lobby-row">
+    <label>Your name: <input type="text" id="nameInput" value="Player" maxlength="14"></label>
+    <button class="btn-create" id="btnCreate">Create Room</button>
+  </div>
+  <div class="lobby-row">
+    <label>Room code: <input type="text" id="joinCode" placeholder="e.g. ABCD" maxlength="6" style="text-transform:uppercase"></label>
+    <button class="btn-join" id="btnJoin">Join Room</button>
+  </div>
+  <div class="lobby-row" id="roomInfoRow" style="display:none">
+    <span>Room:</span> <span class="room-code" id="roomCodeDisplay">----</span>
+    <span class="net-status" id="netStatus">Connecting…</span>
+  </div>
+  <div class="net-status" id="lobbyHint">Share the room code with friends. The host controls the table.</div>
+</div>
+
+<div class="topbar">
+  <button class="btn-choose" id="btnChooseBanker">Choose Banker</button>
+  <span id="bankerLabel" style="font-size:0.85rem;color:#ffd700;">Banker: —</span>
+  <label>Bet (S$): <input id="betInput" type="number" min="10" step="10" value="10"></label>
+  <button class="btn-deal" id="btnDeal" disabled>Deal (host)</button>
+  <button class="btn-next" id="btnNext" disabled>Next Round (host)</button>
+  <button class="btn-reset" id="btnReset">Reset Table</button>
+</div>
+
+<div class="table">
+  <div class="banker-box">
+    <div class="section-title">Banker <span id="bankerScore" class="score-badge" style="display:none"></span><span id="bankerWin" class="win-badge zero" style="display:none"></span></div>
+    <div class="hand" id="bankerHand"></div>
+    <div class="player-meta" id="bankerMeta"></div>
+  </div>
+  <div class="section-title">Players</div>
+  <div class="players-grid" id="playersGrid"></div>
+  <div class="burnt-tray">
+    <div class="section-title">Burnt Cards (exposed)</div>
+    <div class="burnt-groups" id="burntGroups"></div>
+  </div>
+  <div class="status" id="statusText">Create or join a room to start.</div>
+</div>
+
+<div class="controls">
+  <button class="btn-peek" id="btnPeek" disabled>Reveal My Hand</button>
+  <button class="btn-hit" id="btnHit" disabled>Hit</button>
+  <button class="btn-stand" id="btnStand" disabled>Stand</button>
+  <button class="btn-burn" id="btnBurn" disabled>Burn (14/15)</button>
+  <button class="btn-surrender" id="btnSurrender" disabled>Surrender (15)</button>
+  <button class="btn-bankerhit" id="btnBankerHit" disabled>Banker Hit</button>
+</div>
+
+<div class="log" id="log"></div>
+
+<script>
+(() => {
+  const SUITS = ['♠','♥','♦','♣'];
+  const RANKS = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const MAX_BURNS = 3;
+  const PIESOCKET_BASE = 'wss://free.blr2.piesocket.com/v3/1?api_key=VCXCEuvhGcBDP7XhiJJUDvR1e1D3eiVjgZ9VRiaV&notify_self=0';
+
+  let ws = null;
+  let myId = 'p' + Math.random().toString(36).slice(2, 8);
+  let myName = 'Player';
+  let roomCode = '';
+  let isHost = false;
+  let connected = false;
+  let choosingBanker = false;
+
+  // ---- Reconnection / heartbeat state ----
+  let reconnectAttempts = 0;
+  let reconnectTimer = null;
+  let heartbeatTimer = null;
+  let intentionalClose = false;
+  let pendingJoin = false; // whether to re-send join after reconnect
+  let hostStateToSend = null; // host re-broadcasts after reconnect
+
+  let deck = [];
+  let players = [];
+  let banker = null;
+  let bankerId = null;
+  let phase = 'idle';
+  let currentPlayerId = null;
+  let numDecks = 2;
+  let ownHandRevealed = false;
+  let winnings = {};
+  let burntPile = [];
+  let logLines = [];
+  let stateHostId = null;
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- Deck / value logic ----------
+  function buildDeck(n) {
+    deck = [];
+    for (let d = 0; d < n; d++)
+      for (const s of SUITS) for (const r of RANKS) deck.push({ rank: r, suit: s });
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+  }
+  function draw() { if (deck.length < 20) buildDeck(numDecks); return deck.pop(); }
+
+  function rankValue(r) {
+    if (r === 'A') return 1;
+    if (['10','J','Q','K'].includes(r)) return 10;
+    return parseInt(r, 10);
+  }
+  function handValue(h) {
+    if (!h.length) return 0;
+    let base = 0, aces = 0;
+    for (const c of h) { if (c.rank === 'A') aces++; else base += rankValue(c.rank); }
+    if (h.length === 2) {
+      let best = base + aces;
+      if (aces > 0 && base + 11 + (aces - 1) <= 21) best = base + 11 + (aces - 1);
+      return best;
+    }
+    let best = -1;
+    for (let k = 0; k <= aces; k++) {
+      const val = base + k * 10 + (aces - k) * 1;
+      if (val <= 21 && val > best) best = val;
+    }
+    return best === -1 ? base + aces : best;
+  }
+
+  const isBanBan = h => h.length === 2 && h[0].rank === 'A' && h[1].rank === 'A';
+  const isPair = h => h.length === 2 && h[0].rank === h[1].rank && !isBanBan(h);
+  const isBanLuck = h => {
+    if (h.length !== 2) return false;
+    const r = h.map(c => c.rank);
+    return r.includes('A') && r.some(x => ['10','J','Q','K'].includes(x));
+  };
+  const isTriple7 = h => h.length === 3 && h.every(c => c.rank === '7');
+  const isFiveDragon = h => h.length === 5 && handValue(h) <= 21;
+
+  function specialHand(h) {
+    if (isBanBan(h)) return { name: 'Ban Ban', mult: 3, pri: 100 };
+    if (isPair(h)) return { name: `Pair of ${h[0].rank}s`, mult: 2, pri: 80 };
+    if (isTriple7(h)) return { name: 'Triple 7', mult: 7, pri: 70 };
+    if (isFiveDragon(h)) return { name: 'Five Dragon', mult: handValue(h) === 21 ? 3 : 2, pri: 60 };
+    if (isBanLuck(h)) return { name: 'Ban Luck', mult: 2, pri: 50 };
+    return null;
+  }
+
+  function cardEl(card, hidden = false, burnt = false) {
+    const el = document.createElement('div');
+    el.className = 'card' + (hidden ? ' back' : '') + (burnt ? ' burnt' : '');
+    if (!hidden) {
+      if (card.suit === '♥' || card.suit === '♦') el.classList.add('red');
+      el.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${card.suit}</span>`;
+    }
+    return el;
+  }
+
+  function pushLog(msg, cls = '') {
+    logLines.unshift({ msg, cls });
+    if (logLines.length > 60) logLines.pop();
+    renderLog();
+  }
+  function renderLog() {
+    const l = $('log'); l.innerHTML = '';
+    logLines.forEach(x => {
+      const d = document.createElement('div'); d.className = x.cls; d.textContent = x.msg;
+      l.appendChild(d);
+    });
+  }
+  function setStatus(t) { $('statusText').textContent = t; }
+  function setNetStatus(text, cls) {
+    const el = $('netStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.className = 'net-status' + (cls ? ' ' + cls : '');
+  }
+
+  // ---------- State sync ----------
+  function serializeState() {
+    return {
+      roomCode, hostId: stateHostId || (isHost ? myId : null),
+      deck, bankerId, phase, currentPlayerId, numDecks, winnings,
+      players: players.map(p => ({ ...p, hand: (p.hand || []).map(c => ({...c})) })),
+      banker: banker ? { ...banker, hand: (banker.hand || []).map(c => ({...c})) } : null,
+      burntPile: burntPile.map(g => ({ who: g.who, cards: g.cards.map(c => ({...c})) })),
+      logLines: logLines.slice(0, 60)
+    };
+  }
+  function applyState(s) {
+    deck = s.deck || [];
+    players = s.players || [];
+    banker = s.banker || null;
+    bankerId = s.bankerId || null;
+    phase = s.phase || 'idle';
+    currentPlayerId = s.currentPlayerId || null;
+    numDecks = s.numDecks || 2;
+    winnings = s.winnings || {};
+    burntPile = s.burntPile || [];
+    logLines = s.logLines || [];
+    stateHostId = s.hostId || null;
+    renderLog(); render(); setButtons();
+  }
+  function broadcastState() {
+    if (!ws || ws.readyState !== 1) return;
+    try { ws.send(JSON.stringify({ type: 'banluck', roomCode, state: serializeState() })); } catch (e) {}
+  }
+  function sendAction(action) {
+    if (!ws || ws.readyState !== 1) {
+      if (isHost) { applyActionAsHost(action); broadcastState(); render(); setButtons(); }
+      else { pushLog('Offline — action not sent.'); }
+      return;
+    }
+    try { ws.send(JSON.stringify({ type: 'banluck-action', roomCode, from: myId, action })); } catch (e) {}
+  }
+
+  function applyActionAsHost(action) {
+    switch (action.type) {
+      case 'hit': hostHit(action.from); break;
+      case 'stand': hostStand(action.from); break;
+      case 'burn': hostBurn(action.from); break;
+      case 'surrender': hostSurrender(action.from); break;
+      case 'bankerHit': hostBankerHit(action.from); break;
+      case 'bankerOpen': hostBankerOpen(action.from, action.targetId); break;
+      case 'chooseBanker': hostChooseBanker(action.bankerId); break;
+      case 'deal': hostDeal(action.from, action.bet, action.bankerId); break;
+      case 'next': hostNext(action.from); break;
+      case 'reset': hostReset(action.from); break;
+    }
+    broadcastState(); render(); setButtons();
+  }
+
+  // ---------- Lobby / network ----------
+  function randCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; let s = '';
+    for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+  function createRoom() {
+    myName = ($('nameInput').value || 'Player').trim().slice(0, 14);
+    roomCode = randCode(); isHost = true; intentionalClose = false; connect();
+  }
+  function joinRoom() {
+    myName = ($('nameInput').value || 'Player').trim().slice(0, 14);
+    roomCode = ($('joinCode').value || '').trim().toUpperCase();
+    if (!roomCode) { $('lobbyHint').textContent = 'Enter a room code.'; return; }
+    isHost = false; intentionalClose = false; pendingJoin = true; connect();
+  }
+
+  function clearTimers() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+  }
+
+  function startHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(() => {
+      if (ws && ws.readyState === 1) {
+        try { ws.send(JSON.stringify({ type: 'ping', roomCode, from: myId })); } catch (e) {}
+      }
+    }, 25000);
+  }
+
+  function scheduleReconnect() {
+    if (intentionalClose || !roomCode) return;
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    const delay = Math.min(2000 * Math.pow(1.5, reconnectAttempts), 15000);
+    reconnectAttempts++;
+    setNetStatus(`Reconnecting in ${Math.round(delay/1000)}s (attempt ${reconnectAttempts})…`, 'err');
+    reconnectTimer = setTimeout(() => {
+      if (!intentionalClose && roomCode) connect();
+    }, delay);
+  }
+
+  function connect() {
+    clearTimers();
+    $('roomInfoRow').style.display = 'flex';
+    $('roomCodeDisplay').textContent = roomCode;
+    setNetStatus(reconnectAttempts > 0 ? `Reconnecting (attempt ${reconnectAttempts})…` : 'Connecting…');
+
+    try { ws = new WebSocket(PIESOCKET_BASE + '&channel=banluck-' + roomCode); }
+    catch (e) { fallbackLocal('WebSocket unavailable'); return; }
+
+    ws.onopen = () => {
+      connected = true;
+      reconnectAttempts = 0;
+      setNetStatus('Connected ✓', 'ok');
+      startHeartbeat();
+      if (isHost) {
+        ensurePlayer(myId, myName);
+        broadcastState();
+        setStatus('Room created. Share code ' + roomCode);
+      } else {
+        // (Re)join: send join so host re-adds us / resends state
+        try { ws.send(JSON.stringify({ type: 'banluck-join', roomCode, from: myId, name: myName })); } catch (e) {}
+        pendingJoin = false;
+        setStatus('Joined. Waiting for host…');
+      }
+      render(); setButtons();
+    };
+
+    ws.onmessage = ev => {
+      let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+      if (d.type === 'banluck') { if (d.roomCode === roomCode && !isHost) applyState(d.state); }
+      else if (d.type === 'banluck-join') {
+        if (isHost && d.roomCode === roomCode) {
+          ensurePlayer(d.from, d.name || 'Guest');
+          pushLog(`${d.name || 'Guest'} joined.`);
+          broadcastState();
+        }
+      } else if (d.type === 'banluck-action') {
+        if (isHost && d.roomCode === roomCode) applyActionAsHost(d.action);
+      } else if (d.type === 'ping') {
+        // host replies with a small pong so clients know it's alive
+        if (isHost && ws && ws.readyState === 1) {
+          try { ws.send(JSON.stringify({ type: 'pong', roomCode, from: myId })); } catch (e) {}
+        }
+      } else if (d.type === 'pong') { /* keep-alive ack */ }
+    };
+
+    ws.onerror = () => {
+      // onerror usually precedes onclose; let onclose handle reconnect.
+      setNetStatus('Connection error — retrying…', 'err');
+    };
+
+    ws.onclose = () => {
+      connected = false;
+      clearTimers();
+      if (intentionalClose) {
+        setNetStatus('Disconnected.');
+        return;
+      }
+      // Auto-reconnect
+      scheduleReconnect();
+    };
+  }
+
+  function fallbackLocal(reason) {
+    connected = false;
+    setNetStatus('Offline: ' + reason + ' — local mode', 'err');
+ 
